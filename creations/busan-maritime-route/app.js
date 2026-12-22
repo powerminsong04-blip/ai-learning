@@ -123,22 +123,108 @@ function layerValue(key,t,i,signals,routeValid){
  if(key==="refractivity")return a.air!=null&&a.rh!=null&&a.pressure!=null?surfaceN(a.air,a.rh,a.pressure):null;
  return a[key];
 }
-const box={x:75,y:35,w:660,h:555};
-function center(i){let r=Math.floor(i/W),c=i%W;return [box.x+(c+.5)*box.w/W,box.y+(H-r-.5)*box.h/H]}
+const box={x:68,y:40,w:666,h:548};
+let viewport={r0:0,r1:H-1,c0:0,c1:W-1};
+function routeView(routes){
+ const indices=[...new Set(routes.flatMap(r=>r||[]))];
+ if($("viewSelect").value!=="route"||!indices.length)return {r0:0,r1:H-1,c0:0,c1:W-1};
+ const rr=indices.map(i=>Math.floor(i/W)),cc=indices.map(i=>i%W);
+ function bounds(values,n,minSize){
+  let lo=Math.max(0,Math.min(...values)-1),hi=Math.min(n-1,Math.max(...values)+1);
+  while(hi-lo+1<Math.min(n,minSize)){if(lo>0)lo--;if(hi-lo+1<minSize&&hi<n-1)hi++;if(lo===0&&hi===n-1)break}
+  return [lo,hi];
+ }
+ const [r0,r1]=bounds(rr,H,6),[c0,c1]=bounds(cc,W,8);
+ return {r0,r1,c0,c1};
+}
+function center(i){
+ const r=Math.floor(i/W),c=i%W,cw=box.w/(viewport.c1-viewport.c0+1),ch=box.h/(viewport.r1-viewport.r0+1);
+ return [box.x+(c-viewport.c0+.5)*cw,box.y+(viewport.r1-r+.5)*ch];
+}
+function visible(i){const r=Math.floor(i/W),c=i%W;return r>=viewport.r0&&r<=viewport.r1&&c>=viewport.c0&&c<=viewport.c1}
+function roundedPath(g,points){
+ if(!points.length)return;
+ g.beginPath();g.moveTo(...points[0]);
+ for(let k=1;k<points.length-1;k++){
+  const a=points[k-1],b=points[k],c=points[k+1],dx=a[0]-b[0],dy=a[1]-b[1],ex=c[0]-b[0],ey=c[1]-b[1];
+  const l1=Math.hypot(dx,dy),l2=Math.hypot(ex,ey),d=Math.min(14,l1*.20,l2*.20);
+  if(!d){g.lineTo(...b);continue}
+  g.lineTo(b[0]+d*dx/l1,b[1]+d*dy/l1);
+  g.quadraticCurveTo(b[0],b[1],b[0]+d*ex/l2,b[1]+d*ey/l2);
+ }
+ if(points.length>1)g.lineTo(...points.at(-1));
+}
+function routeStroke(g,points,color,width,dashes=[]){
+ if(points.length<2)return;
+ g.lineWidth=width;g.lineJoin="round";g.lineCap="round";g.strokeStyle=color;g.setLineDash(dashes);roundedPath(g,points);g.stroke();g.setLineDash([]);
+}
+function routeArrow(g,a,b){
+ const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);if(len<26)return;
+ const ux=dx/len,uy=dy/len,x=a[0]+dx*.52,y=a[1]+dy*.52;
+ g.beginPath();g.moveTo(x-ux*5+uy*5,y-uy*5-ux*5);g.lineTo(x+ux*4,y+uy*4);g.lineTo(x-ux*5-uy*5,y-uy*5+ux*5);
+ g.strokeStyle="#e5fff4";g.lineWidth=2.5;g.lineCap="round";g.lineJoin="round";g.stroke();
+}
+function pointLabel(g,x,y,label,sub,accent){
+ const width=116,height=38;
+ const lx=Math.max(box.x+3,Math.min(box.x+box.w-width-3,x-width/2));
+ const ly=y-box.y>65?y-58:y+20;
+ g.fillStyle="#061923";g.strokeStyle=accent;g.lineWidth=1.5;
+ g.beginPath();g.roundRect(lx,ly,width,height,7);g.fill();g.stroke();
+ g.fillStyle="#eaf6f7";g.font="bold 13px sans-serif";g.textAlign="center";g.fillText(label,lx+width/2,ly+15);
+ g.fillStyle="#a7c9d4";g.font="10px sans-serif";g.fillText(sub,lx+width/2,ly+29);
+}
 function mapDraw(valid,signals,routes,t,routeValid){
- const c=$("map"),g=c.getContext("2d");g.clearRect(0,0,c.width,c.height);g.fillStyle="#0b293f";g.fillRect(0,0,c.width,c.height);
- const cw=box.w/W,ch=box.h/H;
- for(let i=0;i<N;i++){let [x,y]=center(i);g.fillStyle=valid[i]?layerColor(layer,layerValue(layer,t,i,signals,routeValid)):"#304359";g.fillRect(x-cw/2+1,y-ch/2+1,cw-2,ch-2)}
- g.font="13px sans-serif";g.fillStyle="#b5d4e1";g.textAlign="center";
- for(let i=0;i<W;i+=2)g.fillText(D.lon[i].toFixed(2)+"°E",center(i)[0],box.y+box.h+20);
- g.textAlign="right";for(let i=0;i<H;i+=2)g.fillText(D.lat[i].toFixed(2)+"°N",box.x-8,center(i*W)[1]+4);
- function route(r,col,dash){if(!r)return;g.strokeStyle=col;g.lineWidth=5;g.lineJoin="round";g.lineCap="round";g.setLineDash(dash);g.beginPath();r.forEach((idx,i)=>{const [x,y]=center(idx);i?g.lineTo(x,y):g.moveTo(x,y)});g.stroke();g.setLineDash([])}
- route(routes[0],"#d8e4eb",[6,7]);route(routes[1],"#00f0b0",[]);
- for(const s of stations){const i=near(s.lat,s.lon,valid);if(i<0)continue;let [x,y]=center(i);g.fillStyle="#ffe49c";g.strokeStyle="#242a30";g.lineWidth=2;g.beginPath();g.arc(x,y,7,0,2*Math.PI);g.fill();g.stroke();g.font="bold 11px sans-serif";g.textAlign="center";g.fillStyle="#fff";g.fillText(s.name.slice(-1),x,y-11)}
- for(const [i,t,col] of [[+$("start").value,"출발","#2ea8ff"],[+$("end").value,"도착","#ffcb5d"]])if(valid[i]){let [x,y]=center(i);g.fillStyle=col;g.strokeStyle="white";g.lineWidth=2;g.beginPath();g.arc(x,y,12,0,2*Math.PI);g.fill();g.stroke();g.fillStyle="#fff";g.font="bold 12px sans-serif";g.textAlign="center";g.fillText(t,x,y-17)}
+ const c=$("map"),g=c.getContext("2d"),focus=$("viewSelect").value==="route";
+ viewport=routeView(routes);g.clearRect(0,0,c.width,c.height);g.fillStyle="#081d2a";g.fillRect(0,0,c.width,c.height);
+ const cw=box.w/(viewport.c1-viewport.c0+1),ch=box.h/(viewport.r1-viewport.r0+1);
+ g.fillStyle="#102b39";g.fillRect(box.x,box.y,box.w,box.h);
+ for(let i=0;i<N;i++){
+  if(!visible(i))continue;
+  const [x,y]=center(i),v=valid[i]?layerValue(layer,t,i,signals,routeValid):null;
+  g.fillStyle=valid[i]?"#183c4a":"#293745";g.fillRect(x-cw/2,y-ch/2,cw,ch);
+  if(v!=null){
+   g.globalAlpha=focus?.25:.92;g.fillStyle=layerColor(layer,v);g.fillRect(x-cw/2+1,y-ch/2+1,cw-2,ch-2);g.globalAlpha=1;
+  }
+  g.strokeStyle=focus?"rgba(156,204,218,0.10)":"rgba(156,204,218,0.20)";g.lineWidth=.7;g.strokeRect(x-cw/2,y-ch/2,cw,ch);
+ }
+ g.font="12px sans-serif";g.fillStyle="#a8d0d9";g.textAlign="center";
+ const cstep=(viewport.c1-viewport.c0+1)>9?2:1,rstep=(viewport.r1-viewport.r0+1)>8?2:1;
+ for(let i=viewport.c0;i<=viewport.c1;i+=cstep)g.fillText(D.lon[i].toFixed(2)+"°E",center(i)[0],box.y+box.h+20);
+ g.textAlign="right";for(let i=viewport.r0;i<=viewport.r1;i+=rstep)g.fillText(D.lat[i].toFixed(2)+"°N",box.x-8,center(i*W)[1]+4);
+ g.textAlign="left";g.fillStyle="#9bc3ce";g.font="bold 12px sans-serif";g.fillText(focus?"추천 경로 확대 · 모식 지도":"전체 0.25° 해양 격자",box.x,24);
+ // 가상 중계소: route underlays keep these markers visually secondary.
+ for(const st of stations){
+  const i=near(st.lat,st.lon,valid);if(i<0||!visible(i))continue;let [x,y]=center(i);
+  g.fillStyle="#f2dda0";g.strokeStyle="#161f26";g.lineWidth=2;g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.fill();g.stroke();
+  g.fillStyle="#b7cbd0";g.font="10px sans-serif";g.textAlign="center";g.fillText(st.name.slice(-1),x,y-9);
+ }
+ const shortest=(routes[0]||[]).map(center),best=(routes[1]||[]).map(center);
+ routeStroke(g,shortest,"#061620",9);
+ routeStroke(g,shortest,"#f4bf6d",4,[8,9]);
+ // Dark casing and glow make the recommended route apparent even on heat maps.
+ routeStroke(g,best,"rgba(0,220,184,.13)",25);
+ routeStroke(g,best,"#04151d",13);
+ routeStroke(g,best,"#0bf0c0",7);
+ for(let k=1;k<best.length;k++)routeArrow(g,best[k-1],best[k]);
+ for(let k=1;k<best.length-1;k++){
+  const [x,y]=best[k];g.fillStyle="#06252a";g.strokeStyle="#b2ffec";g.lineWidth=1.6;g.beginPath();g.arc(x,y,4,0,Math.PI*2);g.fill();g.stroke();
+ }
+ for(const [i,name,sub,col] of [[+$("start").value,"출발","START","#50b6ff"],[+$("end").value,"목적지","DESTINATION","#ffce6d"]]){
+  if(!valid[i]||!visible(i))continue;
+  let [x,y]=center(i);g.fillStyle="#0a2230";g.strokeStyle=col;g.lineWidth=3;
+  g.beginPath();g.arc(x,y,13,0,Math.PI*2);g.fill();g.stroke();g.fillStyle=col;g.beginPath();g.arc(x,y,5.5,0,Math.PI*2);g.fill();
+  pointLabel(g,x,y,name,sub,col);
+ }
+ // Compact, fixed-scale legend (background softened in focus mode).
  const values=layers[layer].stops;
- g.font="12px sans-serif";g.textAlign="left";g.fillStyle="#eaf6f7";g.fillText(layers[layer].name,748,28);
- values.forEach((v,k)=>{let y=50+k*27;g.fillStyle=layerColor(layer,v);g.fillRect(748,y,17,22);g.fillStyle="#eaf6f7";g.fillText((k===0?"≤":k===values.length-1?"≥":"")+v.toString(),770,y+15)});
+ g.font="12px sans-serif";g.textAlign="left";g.fillStyle="#d7ecf1";g.fillText(layers[layer].name,747,28);
+ values.forEach((v,k)=>{let y=50+k*27;g.fillStyle=layerColor(layer,v);g.fillRect(748,y,17,22);g.fillStyle="#d7ecf1";g.fillText((k===0?"≤":k===values.length-1?"≥":"")+v,770,y+15)});
+ g.strokeStyle="#b4d5d9";g.lineWidth=1.5;g.beginPath();g.moveTo(795,232);g.lineTo(795,201);g.lineTo(790,211);g.moveTo(795,201);g.lineTo(800,211);g.stroke();g.textAlign="center";g.font="bold 11px sans-serif";g.fillStyle="#b4d5d9";g.fillText("N",795,194);
+ g.textAlign="left";g.fillStyle="#a5c6ce";g.font="11px sans-serif";g.fillText("격자 노드 기준 · 반경 곡선은 시각 표현",box.x,628);
+ const info=$("routeFocusInfo");if(best.length){
+  const q=summarize(routes[1],signals,+$("threshold").value||0);
+  info.textContent="추천 경로 "+fmt(q.distance)+" km · "+Math.max(0,best.length-1)+"개 이동 구간 · 모델 통신 가능 "+fmt(q.coverage,0)+"%";
+ }else info.textContent="현재 조건에서 추천 경로 없음";
 }
 function profileDraw(a,b,threshold){
  const c=$("profile"),g=c.getContext("2d"),L=60,T=15,R=c.width-25,B=c.height-35;g.clearRect(0,0,c.width,c.height);g.fillStyle="#f4f8fa";g.fillRect(0,0,c.width,c.height);
@@ -169,14 +255,17 @@ function refresh(){
  const start=+$("start").value,end=+$("end").value;
  const r1=dijkstra(start,end,routeValid,signals,0,th),r2=dijkstra(start,end,routeValid,signals,weight,th);
  current={t,valid,routeValid,signals,routes:[r1,r2]};
- $("dateLabel").textContent=D.dates[t]+" · NOAA 실제 관측 분석값 · "+valid.filter(Boolean).length+"개 유효 격자 · 0.25°";
+ $("dateLabel").textContent=D.dates[t]+" · NOAA 일별 수온 · "+(D.dates[t]>="2023-01-01"?"ERA5 09 UTC":"ERA5 미확보")+" · "+valid.filter(Boolean).length+"개 해양 격자";
  ["wind","wave","air","rh","weight"].forEach(k=>$(k+"Out").value=$(k).value);
  const ocean=signals.filter(Boolean),measured=ocean.filter(v=>v.full).length;
  const names=[["풍속","windReal"],["파고","waveReal"],["기온","airReal"],["습도","rhReal"]];
- $("weatherStatus").textContent=measured===0?"이 날짜 전체 해양환경 자료 미확보 · 가정값 모드만 가능":("4개 환경변수 모두 확보: "+measured+"/"+ocean.length+" 격자");
+ $("weatherStatus").textContent=measured===0?"이 날짜 전체 해양환경 자료 미확보 · 가정값 모드만 가능":("ERA5 09 UTC · 4개 환경변수 완비: "+measured+"/"+ocean.length+" 격자");
  $("weatherCoverage").innerHTML=names.map(([name,key])=>'<div><span>'+name+'</span><b>'+ocean.filter(v=>v[key]).length+'/'+ocean.length+'</b></div>').join("");
- $("qualityMode").textContent=strict?"실자료 전용 모드 / 불완전 격자 제외":(measured===ocean.length?"전 격자 재분석자료 사용":"일부 또는 전체 가정값 사용 · 연구 시나리오");
- $("layerNotice").textContent=layer==="sinr"?"SINR은 가상 중계소 기반의 미보정 추정값이며 실제 통신 측정치가 아닙니다.":(layer==="sst"?"NOAA OISST 관측 기반 분석값":"ERA5 재분석 자료만 표시 · 회색은 결측/미확보");
+ const areaMean=(key)=>{const a=ocean.map(v=>key==="sst"?v.sst:v.actual[key]).filter(Number.isFinite);return a.length?a.reduce((x,y)=>x+y,0)/a.length:NaN};
+ $("dayAverages").textContent="선택일 해양 격자 평균 · 수온 "+fmt(areaMean("sst"))+"°C · 풍속 "+fmt(areaMean("wind"))+"m/s · 파고 "+fmt(areaMean("wave"))+"m · 기온 "+fmt(areaMean("air"))+"°C · 습도 "+fmt(areaMean("rh"))+"% (유효 자료만)";
+ const used=r2?(r2.filter(i=>signals[i].full).length+"/"+r2.length):"—";
+ $("qualityMode").textContent=(strict?"실자료 전용 / 불완전 격자 제외":(measured===ocean.length?"전 격자 ERA5 사용":"자료 우선 / 결측 가정값 사용"))+" · 추천 경로 ERA5 완비 노드 "+used;
+ $("layerNotice").textContent=layer==="sinr"?"SINR은 가상 중계소 기반의 미보정 추정값이며 실제 통신 측정치가 아닙니다.":(layer==="sst"?"NOAA OISST 관측 기반 분석값":"ERA5 09 UTC 순간값 · 회색은 결측/미확보");
  const detail=signals[start];if(detail)showDetail(start,detail,"출발 격자");
 
  $("routeError").textContent=r1&&r2?"":"유효 자료가 있는 격자에서 경로를 찾을 수 없습니다. 자료 상태·모드·지점을 확인하세요.";
@@ -201,22 +290,44 @@ function refresh(){
  ].map(x=>"<div><small>"+x[0]+"</small><strong>"+x[1]+"</strong></div>").join("");
  
 }
-$("date").min=D.dates[0];$("date").max=D.dates.at(-1);$("date").value=D.dates.includes("2024-07-24")?"2024-07-24":D.dates.at(-1);
-options(D.dates.indexOf($("date").value),true);
-$("date").addEventListener("change",()=>{if(!D.dates.includes($("date").value))$("date").value=D.dates.at(-1);options(D.dates.indexOf($("date").value),false);refresh()});
+const dateYears=[...new Set(D.dates.map(d=>d.slice(0,4)))];
+function dateSelect(el,values,chosen,suffix=""){
+ const select=$(el);select.innerHTML=values.map(v=>'<option value="'+v+'">'+v+suffix+'</option>').join("");
+ select.value=values.includes(chosen)?chosen:values.at(-1);return select.value;
+}
+function selectDate(date,initial=false){
+ const parts=(date||D.dates.at(-1)).split("-");
+ const y=dateSelect("dateYear",dateYears,parts[0],"년");
+ const months=[...new Set(D.dates.filter(d=>d.startsWith(y+"-")).map(d=>d.slice(5,7)))];
+ const m=dateSelect("dateMonth",months,parts[1],"월");
+ const days=D.dates.filter(d=>d.startsWith(y+"-"+m+"-")).map(d=>d.slice(8,10));
+ const d=dateSelect("dateDay",days,parts[2],"일");
+ $("date").value=y+"-"+m+"-"+d;
+ const t=D.dates.indexOf($("date").value);
+ if(t<0)throw new Error("Invalid selected date");
+ $("prevDate").disabled=t===0;$("nextDate").disabled=t===D.dates.length-1;
+ options(t,initial);refresh();
+}
+function partsChanged(){selectDate($("dateYear").value+"-"+$("dateMonth").value+"-"+$("dateDay").value)}
+for(const id of ["dateYear","dateMonth","dateDay"])$(id).addEventListener("change",partsChanged);
+$("prevDate").onclick=()=>selectDate(D.dates[Math.max(0,D.dates.indexOf($("date").value)-1)]);
+$("nextDate").onclick=()=>selectDate(D.dates[Math.min(D.dates.length-1,D.dates.indexOf($("date").value)+1)]);
+selectDate(D.dates.includes("2024-07-24")?"2024-07-24":D.dates.at(-1),true);
 for(const id of ["start","end","depart","speed","wind","wave","air","rh","environmentMode","threshold","weight"])$(id).addEventListener("input",refresh);
 for(const [id,value] of [["pickStart","start"],["pickEnd","end"]])$(id).onclick=()=>{pick=value;$("pickStart").classList.toggle("active",pick==="start");$("pickEnd").classList.toggle("active",pick==="end")};
 $("layerSelect").addEventListener("change",()=>{layer=$("layerSelect").value;refresh()});
+$("viewSelect").addEventListener("change",refresh);
 function showDetail(i,v,label){
  const tag=(x)=>x?"ERA5":"가정";
  $("cellDetail").textContent=label+" · "+coords(i).map(x=>x.toFixed(3)).join(", ")+" · 수온 "+fmt(v.sst)+"°C · 풍속 "+fmt(v.wind)+"m/s ["+tag(v.windReal)+"] · 파고 "+fmt(v.wave)+"m ["+tag(v.waveReal)+"] · 기온 "+fmt(v.air)+"°C ["+tag(v.airReal)+"] · 습도 "+fmt(v.rh)+"% ["+tag(v.rhReal)+"] · 표면 굴절도 "+fmt(v.refractivity)+" N-unit ["+(v.airReal&&v.rhReal&&v.pressureReal?"ERA5 기반":"가정 포함")+"] · 모델 SINR "+(current.routeValid[i]?fmt(v.sinr)+" dB":"미산정");
 }
 $("map").onclick=e=>{
  const c=$("map"),r=c.getBoundingClientRect(),x=(e.clientX-r.left)*c.width/r.width,y=(e.clientY-r.top)*c.height/r.height;
- let col=Math.floor((x-box.x)*W/box.w),row=H-1-Math.floor((y-box.y)*H/box.h);
+ if(x<box.x||x>=box.x+box.w||y<box.y||y>=box.y+box.h)return;
+ let col=viewport.c0+Math.floor((x-box.x)*(viewport.c1-viewport.c0+1)/box.w),row=viewport.r1-Math.floor((y-box.y)*(viewport.r1-viewport.r0+1)/box.h);
  if(row<0||row>=H||col<0||col>=W)return;const i=row*W+col;
  if(!current.valid[i]){$("cellDetail").textContent="이 격자는 수온 데이터가 없으므로 경로 대상에서 제외됩니다.";return}
  $(pick).value=i;refresh();let v=current.signals[i];showDetail(i,v,"선택 격자");
 };
-$("reset").onclick=()=>{for(const [id,v] of Object.entries({wind:5,wave:1,air:20,rh:75,environmentMode:"scenario",threshold:5,weight:4,speed:12,depart:"09:00"}))$(id).value=v;options(D.dates.indexOf($("date").value),true);refresh()};
+$("reset").onclick=()=>{for(const [id,v] of Object.entries({wind:5,wave:1,air:20,rh:75,environmentMode:"scenario",viewSelect:"route",threshold:5,weight:4,speed:12,depart:"09:00"}))$(id).value=v;options(D.dates.indexOf($("date").value),true);refresh()};
 refresh();

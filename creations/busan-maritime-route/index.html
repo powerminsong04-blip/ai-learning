@@ -8,16 +8,20 @@
 </head>
 <body>
 <header><div><div class="eyebrow">BUSAN · MARITIME COMMUNICATIONS</div><h1>부산 해양 통신환경 확장 모델</h1><p>일별 수온·풍속·파고·기온·습도 자료와 가상 채널 모델을 비교합니다.</p></div><span class="pill">시뮬레이션 · 초기 모델</span></header>
-<div class="notice"><strong>자료와 추정값을 분리 표시</strong><span>NOAA 수온은 확보됨 · ERA5는 가져온 자료만 표시됩니다. 통신 품질은 가상 중계소 기반 미보정 모델이며 실제 항해에 사용 금지.</span></div>
+<div class="notice"><strong>자료와 추정값을 분리 표시</strong><span>NOAA 수온 2020~2024년 · ERA5 2023~2024년 매일 09 UTC 순간값 확보. 2020~2022년 해양환경 및 일부 결측 격자는 사용자 가정. 통신 품질은 가상 중계소 기반 미보정 모델이며 실제 항해에 사용 금지.</span></div>
 <main class="layout">
 <aside class="card controls">
  <h2>분석 조건</h2>
- <label for="date">관측 날짜 (UTC 일별)</label><input type="date" id="date">
+ <label for="dateYear">관측 날짜 (UTC)</label>
+ <input type="hidden" id="date">
+ <div class="date-parts"><select id="dateYear" aria-label="연도"></select><select id="dateMonth" aria-label="월"></select><select id="dateDay" aria-label="일"></select></div>
+ <div class="date-nav"><button type="button" id="prevDate">이전 날짜</button><button type="button" id="nextDate">다음 날짜</button></div>
  <div class="dual"><div><label for="depart">출발 예정 시간</label><input type="time" id="depart" value="09:00"></div><div><label for="speed">가정 선속 (kn)</label><input type="number" id="speed" min="2" max="35" value="12"></div></div>
  <h3>지도에서 지점 선택</h3><div class="seg"><button id="pickStart" class="active">출발지</button><button id="pickEnd">목적지</button></div>
  <select id="start" aria-label="출발 격자"></select><select id="end" aria-label="도착 격자"></select>
  <h3>환경 데이터</h3><div id="weatherStatus" class="status"></div>
  <div id="weatherCoverage" class="coverage-grid"></div>
+ <p class="sub" id="dayAverages"></p>
  <label for="environmentMode">통신 모델 입력 방식</label>
  <select id="environmentMode"><option value="scenario">자료 우선 · 결측은 가정값</option><option value="actual">실자료 완비 격자만</option></select>
  <p id="qualityMode" class="status"></p>
@@ -33,10 +37,11 @@
 </aside>
 <section class="work">
  <div class="card mapCard">
-  <div class="sectionHead"><div><h2>해역별 통신 품질 지도</h2><p id="dateLabel"></p></div><select id="layerSelect" aria-label="지도 표시 변수"><option value="sinr">SINR</option><option value="sst">수온</option><option value="wind">풍속</option><option value="wave">유의파고</option><option value="air">기온</option><option value="rh">상대습도</option><option value="refractivity">표면 굴절도</option></select></div>
+  <div class="sectionHead"><div><h2>추천 항해 경로 · 통신환경</h2><p id="dateLabel"></p></div><select id="layerSelect" aria-label="지도 표시 변수"><option value="sinr">SINR</option><option value="sst">수온</option><option value="wind">풍속</option><option value="wave">유의파고</option><option value="air">기온</option><option value="rh">상대습도</option><option value="refractivity">표면 굴절도</option></select></div>
+  <div class="routeToolbar"><div class="routeInfo"><span class="routeDot"></span><strong id="routeFocusInfo">추천 경로 계산 중</strong></div><div class="mapToggle"><label for="viewSelect">지도 보기</label><select id="viewSelect"><option value="route">추천 경로 확대</option><option value="all">전체 환경 지도</option></select></div></div>
   <p id="layerNotice" class="sub"></p><div class="mapWrap"><canvas id="map" width="850" height="650" aria-label="해양 격자와 경로 지도"></canvas></div>
-  <div class="legend"><span><i class="swatch short"></i>거리 최단</span><span><i class="swatch best"></i>통신 고려</span><span><i class="swatch station"></i>가상 중계소</span><span><i class="swatch missing"></i>결측 · 자료 미확보</span></div>
-  <div id="cellDetail" class="cellDetail">격자를 클릭하여 출발지 또는 목적지를 선택하세요.</div>
+  <div class="legend"><span><i class="swatch short"></i>거리 최단 (점선)</span><span><i class="swatch best"></i>통신 고려 (추천)</span><span><i class="swatch station"></i>가상 중계소</span><span><i class="swatch missing"></i>결측 · 자료 미확보</span></div>
+  <p class="mapCaption">추천 경로 확대는 계산된 격자 중심을 연결한 모식도입니다. 실제 해도 또는 항로가 아니며 곡선 표현은 시각화용입니다. 두 경로가 겹치면 추천 경로를 우선 표시합니다.</p><div id="cellDetail" class="cellDetail">격자를 클릭하여 출발지 또는 목적지를 선택하세요.</div>
  </div>
  <div class="card"><div class="sectionHead"><div><h2>항해경로 비교</h2><p>거리와 통신 가능 구간의 비율을 살펴보세요.</p></div></div><div id="routeError" class="status"></div>
  <div class="metrics" id="metrics"></div>
@@ -44,7 +49,7 @@
  </div>
  <div class="card"><h2>경로별 예상 SINR</h2><p class="sub">거리 비율에 따른 모델 추정값 · 선속 일정 가정</p><canvas id="profile" width="850" height="230"></canvas><div class="legend"><span><i class="swatch short"></i>거리 최단</span><span><i class="swatch best"></i>통신 고려</span></div></div>
  <div class="card"><h2>추천 통신 지점</h2><div id="contact" class="contact"></div><p class="sub">도착 시점은 설정한 선속과 출발 시간에 따른 계산 예시입니다. 시간별 실측 환경 및 실제 미래 예보가 아닙니다.</p></div>
-</section></main><footer>NOAA OISST v2.1 수온 · Copernicus ERA5 재분석(가져오기 후) · 파고 원해상도 0.5° / 대기 0.25° · 경로는 수온 유효 격자에 한함. 해도, 수심, 항로 규정 및 실제 통신 커버리지 검증 전에는 항해용으로 사용할 수 없습니다.</footer>
+</section></main><footer>NOAA OISST v2.1 수온 · Copernicus ERA5 재분석 2023~2024년 09 UTC 스냅샷 · 파고 원해상도 0.5° / 대기 0.25° · 경로는 수온 유효 격자에 한함. 해도, 수심, 항로 규정 및 실제 통신 커버리지 검증 전에는 항해용으로 사용할 수 없습니다.</footer>
 <script src="./ocean_data.js"></script>
 <script src="./app.js"></script>
 </body>
