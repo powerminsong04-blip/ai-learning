@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>부산 해양 통신 경로 초기 모델</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header><div><div class="eyebrow">BUSAN · MARITIME COMMUNICATIONS</div><h1>부산 해양 통신환경 확장 모델</h1><p>일별 수온·풍속·파고·기온·습도 자료와 가상 채널 모델을 비교합니다.</p></div><span class="pill">시뮬레이션 · 초기 모델</span></header>
+<div class="notice"><strong>자료와 추정값을 분리 표시</strong><span>NOAA 수온은 확보됨 · ERA5는 가져온 자료만 표시됩니다. 통신 품질은 가상 중계소 기반 미보정 모델이며 실제 항해에 사용 금지.</span></div>
+<main class="layout">
+<aside class="card controls">
+ <h2>분석 조건</h2>
+ <label for="date">관측 날짜 (UTC 일별)</label><input type="date" id="date">
+ <div class="dual"><div><label for="depart">출발 예정 시간</label><input type="time" id="depart" value="09:00"></div><div><label for="speed">가정 선속 (kn)</label><input type="number" id="speed" min="2" max="35" value="12"></div></div>
+ <h3>지도에서 지점 선택</h3><div class="seg"><button id="pickStart" class="active">출발지</button><button id="pickEnd">목적지</button></div>
+ <select id="start" aria-label="출발 격자"></select><select id="end" aria-label="도착 격자"></select>
+ <h3>환경 데이터</h3><div id="weatherStatus" class="status"></div>
+ <div id="weatherCoverage" class="coverage-grid"></div>
+ <label for="environmentMode">통신 모델 입력 방식</label>
+ <select id="environmentMode"><option value="scenario">자료 우선 · 결측은 가정값</option><option value="actual">실자료 완비 격자만</option></select>
+ <p id="qualityMode" class="status"></p>
+ <p class="sub">가정값은 해당 ERA5 변수가 없을 때만 사용됩니다.</p>
+ <label for="wind">풍속 가정 (m/s)</label><div class="range"><input id="wind" type="range" min="0" max="20" step=".5" value="5"><output id="windOut"></output></div>
+ <label for="wave">유의파고 가정 (m)</label><div class="range"><input id="wave" type="range" min="0" max="6" step=".1" value="1"><output id="waveOut"></output></div>
+ <label for="air">기온 가정 (°C)</label><div class="range"><input id="air" type="range" min="0" max="35" step="1" value="20"><output id="airOut"></output></div>
+ <label for="rh">상대습도 가정 (%)</label><div class="range"><input id="rh" type="range" min="20" max="100" step="1" value="75"><output id="rhOut"></output></div>
+ <label for="threshold">통신 품질 기준 (SINR dB)</label><input id="threshold" type="number" min="-10" max="25" value="5" step="1">
+ <label for="weight">통신 우선 가중치</label><div class="range"><input id="weight" type="range" min="0" max="8" step=".5" value="4"><output id="weightOut"></output></div>
+ <button id="reset" class="outline">기본 조건 초기화</button>
+ <details><summary>채널 모델 가정</summary><p>900 MHz, 가상 송신점 3개, 출력 33 dBm, 합산 안테나 이득 10 dB, 송신/수신 높이 40/8 m, 잡음 −101 dBm와 간섭 −97 dBm 가정. 자유공간 손실에 전파지평선 초과와 풍속·파고·수온-기온 차이의 예시 페널티를 추가한 비보정 모델입니다. 상대습도는 기온 및 기압과 함께 표면 굴절도(N)를 계산하는 데 사용합니다. 표면 값만으로 대기 덕트나 실제 전파 손실을 단정할 수 없어 습도의 임의 손실계수는 넣지 않았습니다.</p></details>
+</aside>
+<section class="work">
+ <div class="card mapCard">
+  <div class="sectionHead"><div><h2>해역별 통신 품질 지도</h2><p id="dateLabel"></p></div><select id="layerSelect" aria-label="지도 표시 변수"><option value="sinr">SINR</option><option value="sst">수온</option><option value="wind">풍속</option><option value="wave">유의파고</option><option value="air">기온</option><option value="rh">상대습도</option><option value="refractivity">표면 굴절도</option></select></div>
+  <p id="layerNotice" class="sub"></p><div class="mapWrap"><canvas id="map" width="850" height="650" aria-label="해양 격자와 경로 지도"></canvas></div>
+  <div class="legend"><span><i class="swatch short"></i>거리 최단</span><span><i class="swatch best"></i>통신 고려</span><span><i class="swatch station"></i>가상 중계소</span><span><i class="swatch missing"></i>결측 · 자료 미확보</span></div>
+  <div id="cellDetail" class="cellDetail">격자를 클릭하여 출발지 또는 목적지를 선택하세요.</div>
+ </div>
+ <div class="card"><div class="sectionHead"><div><h2>항해경로 비교</h2><p>거리와 통신 가능 구간의 비율을 살펴보세요.</p></div></div><div id="routeError" class="status"></div>
+ <div class="metrics" id="metrics"></div>
+ <div class="scrollTable"><table><thead><tr><th>비교 항목</th><th>거리 최단</th><th>통신 고려</th></tr></thead><tbody id="compare"></tbody></table></div>
+ </div>
+ <div class="card"><h2>경로별 예상 SINR</h2><p class="sub">거리 비율에 따른 모델 추정값 · 선속 일정 가정</p><canvas id="profile" width="850" height="230"></canvas><div class="legend"><span><i class="swatch short"></i>거리 최단</span><span><i class="swatch best"></i>통신 고려</span></div></div>
+ <div class="card"><h2>추천 통신 지점</h2><div id="contact" class="contact"></div><p class="sub">도착 시점은 설정한 선속과 출발 시간에 따른 계산 예시입니다. 시간별 실측 환경 및 실제 미래 예보가 아닙니다.</p></div>
+</section></main><footer>NOAA OISST v2.1 수온 · Copernicus ERA5 재분석(가져오기 후) · 파고 원해상도 0.5° / 대기 0.25° · 경로는 수온 유효 격자에 한함. 해도, 수심, 항로 규정 및 실제 통신 커버리지 검증 전에는 항해용으로 사용할 수 없습니다.</footer>
+<script src="./ocean_data.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
