@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AquaGuard HUD — AI 암초·수중 장애물 탐지 (1단계)</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">SMART GOGGLE HUD · STAGE 1 PROTOTYPE</div>
+        <h1>AI 기반 암초 및 수중 장애물 탐지</h1>
+        <p>아무 수중 사진을 넣으면 <strong>온디바이스 경량 AI(학교 GPU 학습)</strong>가 암초·해저 암반·인공 장애물을 즉시 탐지하고 <strong>위험 등급과 회피 방향</strong>을 안내합니다.</p>
+      </div>
+      <span class="badge-top">🥽 서버 GPU 학습 → 오프라인 수경 추론 구조</span>
+    </header>
+
+    <main class="grid">
+      <!-- Left: Photo Input & Smart Goggle HUD -->
+      <section class="card">
+        <div class="card-head">
+          <h2>1. 수중 사진 입력 · 수경 HUD 시야</h2>
+          <span class="chip" id="sourceChip">SUIM 예시</span>
+        </div>
+
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="수중 사진 업로드">
+          <strong>📷 아무 사진이나 끌어다 놓거나 클릭해서 업로드</strong>
+          <span>브라우저 내에서 오프라인 즉시 판별 (사진은 외부 서버로 전송되지 않음)</span>
+          <input type="file" id="fileInput" accept="image/*">
+        </div>
+
+        <div class="preset-row" id="presetRow">
+          <button class="preset-btn active" data-preset="danger">🔴 암초·장애물 위험</button>
+          <button class="preset-btn" data-preset="warning">🟠 해저 암반 경계</button>
+          <button class="preset-btn" data-preset="caution">🟡 산호·다이버 주의</button>
+          <button class="preset-btn" data-preset="safe">🟢 개방 수역 안전</button>
+        </div>
+
+        <div class="hud-frame">
+          <canvas id="hudCanvas" width="480" height="360" aria-label="AI 스마트 수경 HUD 탐지 화면"></canvas>
+          <div class="hud-bar">
+            <label><input type="checkbox" id="toggleHud" checked> 수경 HUD 오버레이 표시</label>
+            <div class="legend">
+              <span><i class="dot" style="background:#ef4444"></i>암초·산호</span>
+              <span><i class="dot" style="background:#f97316"></i>해저 암반</span>
+              <span><i class="dot" style="background:#a855f7"></i>인공 장애물</span>
+              <span><i class="dot" style="background:#38bdf8"></i>다이버</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Risk Level & Analysis -->
+      <section class="card">
+        <div class="card-head">
+          <h2>2. 위험 등급 · 분석 결과</h2>
+          <span class="chip" id="inferChip">온디바이스 AI</span>
+        </div>
+
+        <div class="risk-hero" id="riskHero"></div>
+
+        <div class="metrics-2">
+          <div class="m-card">
+            <div class="ml">전방 중앙 시야 장애물</div>
+            <div class="mv" id="centerVal">—</div>
+            <div class="ms">정면 충돌 위험 핵심 구역</div>
+          </div>
+          <div class="m-card">
+            <div class="ml">전체 화면 장애물 비율</div>
+            <div class="mv" id="totalVal">—</div>
+            <div class="ms">암초 + 해저암반 + 인공구조물</div>
+          </div>
+        </div>
+
+        <div class="panel-sub">
+          <h4>탐지된 수중 요소 구성</h4>
+          <div class="bars" id="bars"></div>
+        </div>
+
+        <div class="panel-sub">
+          <h4>판정 근거 요약</h4>
+          <ol class="basis-list" id="basisList"></ol>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      1단계 프로토타입 (SUIM 1,598장 · NVIDIA RTX 6000 Ada 학습 HazardGoggleNet 탑재 · 장애물 이진 판별 정확도 78.1%) · 학부 연구/시연용이며 실제 안전장비로 사용 전 현장 검증이 필요합니다.
+    </footer>
+  </div>
+
+  <script src="./hazard_model.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
