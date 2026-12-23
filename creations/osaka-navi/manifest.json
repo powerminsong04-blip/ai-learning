@@ -1,0 +1,10 @@
+{
+  "name": "오사카 직관 나침반 네비",
+  "short_name": "오사카 네비",
+  "description": "아이폰 센서 퓨전 + GPU 학습 빌딩 간섭 보정 AI로 오사카 도보 길찾기 방향을 60fps로 안내합니다.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1120",
+  "theme_color": "#0b1120",
+  "orientation": "portrait"
+}

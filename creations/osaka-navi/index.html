@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="오사카 네비" />
+  <meta name="theme-color" content="#0b1120" />
+  <title>오사카 직관 나침반 네비 (iPhone AI)</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-bar">
+      <div class="brand">
+        <span class="brand-badge">OSAKA AI</span>
+        <div>
+          <h1>오사카 직관 네비</h1>
+          <p class="subtitle">아이폰 실시간 나침반 · 빌딩 GPS 보정</p>
+        </div>
+      </div>
+      <button id="btn-sim-toggle" class="chip-btn" type="button" title="한국에서 오사카 난바 시뮬레이션 테스트">
+        🧪 미리보기
+      </button>
+    </header>
+
+    <!-- iPhone Permission Banner (Crucial for iOS Safari) -->
+    <section id="sensor-banner" class="sensor-banner">
+      <div class="banner-text">
+        <strong>아이폰 나침반 &amp; 위치 켜기</strong>
+        <span>버튼을 한 번 눌러야 방향 화살표와 걸음 추적이 바로 반응합니다.</span>
+      </div>
+      <button id="btn-start-sensors" class="primary-btn" type="button">
+        🧭 지금 시작하기
+      </button>
+    </section>
+
+    <!-- Main Compass Direction HUD -->
+    <section id="hud-card" class="hud-card state-idle">
+      <div class="hud-top-row">
+        <div id="status-pill" class="status-pill">
+          <span class="dot"></span>
+          <span id="status-text">센서 대기 중</span>
+        </div>
+        <div id="ai-pill" class="ai-pill">AI 보정 대기</div>
+      </div>
+
+      <!-- Giant Rotating Arrow -->
+      <div class="compass-stage">
+        <div class="compass-ring" id="compass-ring">
+          <div class="compass-ticks" id="compass-ticks">
+            <span class="tick-n">N</span>
+            <span class="tick-e">E</span>
+            <span class="tick-s">S</span>
+            <span class="tick-w">W</span>
+          </div>
+          <div class="arrow-wrap" id="arrow-wrap">
+            <svg class="direction-arrow" viewBox="0 0 120 120" aria-hidden="true">
+              <defs>
+                <linearGradient id="arrowGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stop-color="#ffffff" />
+                  <stop offset="100%" stop-color="#cbd5e1" />
+                </linearGradient>
+              </defs>
+              <path d="M60 12 L98 96 L60 76 L22 96 Z" fill="url(#arrowGrad)" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- Plain Korean Instruction -->
+      <div class="guidance-box">
+        <div id="turn-instruction" class="turn-instruction">목적지를 아래에서 골라주세요</div>
+        <div id="next-turn-banner" class="next-turn-banner hidden">다음 회전 안내 준비 중...</div>
+        <div id="next-step-hint" class="next-step-hint">내 일정(숙소·카미나리스시·규탕노레몬) 1초 선택 가능</div>
+      </div>
+
+      <!-- Destination & Metrics Strip -->
+      <div class="metrics-grid">
+        <div class="metric-item">
+          <span class="metric-label">목적지</span>
+          <strong id="dest-name" class="metric-val truncate">미선택</strong>
+          <span id="dest-jp" class="metric-sub truncate">-</span>
+        </div>
+        <div class="metric-item metric-right">
+          <span class="metric-label">남은 거리 · 도보</span>
+          <strong id="dest-dist" class="metric-val">-- m</strong>
+          <span id="dest-eta" class="metric-sub">예상 --분</span>
+        </div>
+      </div>
+
+      <!-- Quick Home Return Button (Hotel) -->
+      <button id="btn-go-hotel" class="hotel-quick-btn" type="button">
+        <span>🏠 숙소로 바로 가기</span>
+        <small>unito OSAKA Shinsaibashi West</small>
+      </button>
+
+      <!-- Quick Action Buttons -->
+      <div class="hud-actions">
+        <button id="btn-ar-mode" class="action-btn" type="button">📸 카메라 AR</button>
+        <button id="btn-pin-mode" class="action-btn" type="button">📍 위치 수동고정</button>
+        <a id="btn-apple-maps" class="action-btn link-btn disabled" href="#" target="_blank" rel="noopener">🍎 애플지도</a>
+      </div>
+
+      <!-- Compass Calibration Hint (auto-shown if magnetic interference detected) -->
+      <div id="calib-hint" class="calib-hint hidden">
+        ⚠️ 지하철/건물 철골 영향으로 나침반이 흔들려요. 아이폰을 허공에 <strong>8자(∞)</strong>로 2번만 그려주세요!
+      </div>
+    </section>
+
+    <!-- Simulation Bar (Visible only in test/demo mode) -->
+    <section id="sim-panel" class="sim-panel hidden">
+      <div class="sim-header">
+        <strong>🧪 오사카 시뮬레이션 모드</strong>
+        <span id="sim-canyon-info">🍵 마차하우스(난바워크) 출발</span>
+      </div>
+      <div class="sim-controls">
+        <label class="sim-slider-label">
+          내 폰이 향한 방향: <strong id="sim-heading-val">0° (북)</strong>
+          <input id="sim-heading-slider" type="range" min="0" max="359" value="15" />
+        </label>
+        <div class="sim-btn-row">
+          <button id="btn-sim-step" class="small-btn" type="button">👣 한 걸음 전진</button>
+          <button id="btn-sim-walk" class="small-btn" type="button">▶️ 자동 걷기</button>
+          <button id="btn-sim-spike" class="small-btn warn" type="button">⚡ 빌딩 GPS 튐 실험</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pin Mode Helper Banner -->
+    <section id="pin-banner" class="pin-banner hidden">
+      <div>
+        <strong>📍 수동 위치 고정 모드</strong>
+        <p>지하상가 등에서 GPS가 멈추면 아래 지도에서 <strong>지금 서 있는 곳을 터치</strong>하거나, 가까운 출구 버튼을 누르세요.</p>
+      </div>
+      <button id="btn-pin-cancel" class="small-btn" type="button">닫기</button>
+    </section>
+
+    <!-- Interactive Osaka Map -->
+    <section class="map-section">
+      <div class="section-header">
+        <h2>실시간 오사카 지도</h2>
+        <div class="map-header-btns">
+          <button id="btn-tile-switch" class="tiny-btn" type="button">🗺️ 한국어지도</button>
+          <button id="btn-local-test" class="tiny-btn" type="button">🚶 주변 200m 테스트</button>
+          <button id="btn-recenter" class="tiny-btn" type="button">🎯 내 위치</button>
+          <button id="btn-fit-route" class="tiny-btn" type="button">📍 경로보기</button>
+          <button id="btn-map-expand" class="tiny-btn" type="button">⛶ 크게</button>
+        </div>
+      </div>
+      <div id="map" class="map-canvas"></div>
+      <div class="map-legend">
+        <span><i class="legend-dot fused"></i> 내 위치</span>
+        <span><i class="legend-dot turn"></i> 다음 꺾을 곳</span>
+        <span><i class="legend-dot raw"></i> 원본 GPS</span>
+        <span><i class="legend-line"></i> 도보 경로</span>
+      </div>
+      <!-- Clear Step-by-Step Walking Route List -->
+      <div id="route-steps-box" class="route-steps-box hidden">
+        <div class="route-steps-title">📋 걸어가는 순서 (누르면 지도에서 확인)</div>
+        <ol id="route-steps-list" class="route-steps-list"></ol>
+      </div>
+    </section>
+
+    <!-- Destination Search & Osaka Quick Spots -->
+    <section class="places-section">
+      <div class="section-header">
+        <h2>어디로 갈까요? (오사카 전용)</h2>
+      </div>
+
+      <form id="search-form" class="search-form">
+        <input
+          id="search-input"
+          type="text"
+          placeholder="가게·호텔·역 검색 (예: 이치란, 도미인 난바) 또는 좌표"
+          autocomplete="off"
+        />
+        <button type="submit" class="search-btn">검색</button>
+      </form>
+      <div id="search-results" class="search-results hidden"></div>
+
+      <!-- Area Tabs -->
+      <div class="area-tabs" id="area-tabs">
+        <button class="tab-btn active" data-area="내 일정" type="button">⭐ 내 일정</button>
+        <button class="tab-btn" data-area="난바·도톤보리" type="button">난바·도톤보리</button>
+        <button class="tab-btn" data-area="신사이바시" type="button">신사이바시</button>
+        <button class="tab-btn" data-area="우메다" type="button">우메다</button>
+        <button class="tab-btn" data-area="관광·기타" type="button">관광·기타</button>
+      </div>
+
+      <div id="places-list" class="places-list"></div>
+    </section>
+
+    <!-- On-Device GPU-Trained AI Diagnostics -->
+    <details class="ai-details">
+      <summary>🤖 GPU 학습 오사카 GPS 보정 AI 상태 보기</summary>
+      <div class="ai-details-body">
+        <div class="ai-stat-grid">
+          <div class="ai-stat">
+            <span>학습 GPU</span>
+            <strong id="ai-device">-</strong>
+          </div>
+          <div class="ai-stat">
+            <span>빌딩구역 오차 감소</span>
+            <strong id="ai-reduction">-</strong>
+          </div>
+          <div class="ai-stat">
+            <span>현재 구역 간섭도</span>
+            <strong id="ai-canyon">-</strong>
+          </div>
+          <div class="ai-stat">
+            <span>실시간 AI 가중치</span>
+            <strong id="ai-weights">GPS --% / 걸음 --%</strong>
+          </div>
+          <div class="ai-stat">
+            <span>감지된 걸음 수</span>
+            <strong id="ai-steps">0 걸음</strong>
+          </div>
+          <div class="ai-stat">
+            <span>차단한 GPS 튐</span>
+            <strong id="ai-rejected">0 회</strong>
+          </div>
+        </div>
+        <p class="ai-note">
+          이 모델은 GPU에서 오사카 고층 빌딩·지하상가 GPS 반사 데이터 40,000건으로 학습된 뒤 브라우저에 경량 탑재되어,
+          <strong>PC가 꺼져 있어도 24시간 아이폰에서 오프라인 추론</strong>으로 동작합니다.
+        </p>
+      </div>
+    </details>
+  </div>
+
+  <!-- Fullscreen Camera AR Overlay -->
+  <div id="ar-overlay" class="ar-overlay hidden">
+    <video id="ar-video" autoplay playsinline muted></video>
+    <div class="ar-hud">
+      <div class="ar-top">
+        <div class="ar-dest-pill">
+          <strong id="ar-dest-name">목적지</strong>
+          <span id="ar-dest-dist">-- m</span>
+        </div>
+        <button id="btn-ar-close" class="ar-close-btn" type="button">✕ 닫기</button>
+      </div>
+      <div class="ar-center">
+        <div class="ar-arrow-wrap" id="ar-arrow-wrap">
+          <svg viewBox="0 0 120 120" class="ar-arrow-svg">
+            <path d="M60 10 L102 100 L60 76 L18 100 Z" fill="#38bdf8" stroke="#ffffff" stroke-width="5" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div id="ar-instruction" class="ar-instruction">방향 계산 중...</div>
+      </div>
+      <div class="ar-bottom">
+        <span>아이폰을 정면으로 들고 화살표 방향으로 천천히 돌아보세요</span>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="./osaka_model.js"></script>
+  <script src="./osaka_places.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
