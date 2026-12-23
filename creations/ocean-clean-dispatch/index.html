@@ -2,230 +2,112 @@
 <html lang="ko">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OceanClean Dispatch AI — 해양쓰레기 사전 탐사·배차·통신 항로</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>OceanClean AI — 해양쓰레기 사진 분석 · 무게/부피 예측 · 출동 배차</title>
   <link rel="stylesheet" href="./style.css">
 </head>
 <body>
-  <header>
-    <div>
-      <div class="eyebrow">BUSAN · OCEAN-AI · GPU + MARITIME COMMUNICATIONS</div>
-      <h1>해양쓰레기 사전 탐사 · 출동 배차 · 통신 최적 항로 시스템</h1>
-      <p>수거 전 AI가 해저 잔해의 위치·종류·추정 부피/무게를 판정해 <strong>다이버 vs 중형선 vs 대형 크레인선</strong> 배차와 통신 유지 항로를 추천합니다.</p>
-    </div>
-    <div class="header-badges">
-      <span class="pill">NVIDIA RTX 6000 Ada 실측</span>
-      <span class="pill green">SUIM 1,598장 · PyTorch CUDA 12.8</span>
-    </div>
-  </header>
+  <div class="container">
+    <header>
+      <div>
+        <div class="eyebrow">OCEAN-AI · MARINE DEBRIS DISPATCH</div>
+        <h1>해양쓰레기 사진 분석 · 규모 예측 · 출동 배차</h1>
+        <p>사진을 넣으면 AI가 쓰레기 영역을 분석해 <strong>예측 무게(kg)·부피(m³)와 판정 근거, 필요한 인력·수거선 크기</strong>를 안내합니다.</p>
+      </div>
+      <a class="link-btn" href="../busan-maritime-route/">🗺️ 부산 통신 항로 보기</a>
+    </header>
 
-  <div class="notice">
-    <strong>실증(PoC) 범위 &amp; 가정 안내</strong>
-    <span>
-      1차 실증은 <strong>SUIM</strong> 수중 세그멘테이션 데이터(침몰선·인공잔해 <code>WR</code>, 수중장비 <code>RO</code>, 산호·수초·어류 생태계, 다이버)를 사용했으며,
-      부피·무게는 촬영 면적·유효 밀도 가정에 따른 <strong>추정 범위(±40%)</strong>입니다. 부산 해역 지점과 통신 SINR은 가상 중계소 기반 시뮬레이션이며 실제 항해·수거에 직접 사용할 수 없습니다.
-    </span>
+    <main class="grid">
+      <!-- Left: Photo Input & AI Overlay -->
+      <section class="card">
+        <div class="card-title">
+          <h2>1. 수중 사진 입력</h2>
+          <span class="tag" id="sourceTag">예시 데이터 로드됨</span>
+        </div>
+
+        <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="사진 파일 업로드">
+          <strong>📷 사진을 끌어다 놓거나 클릭해서 업로드</strong>
+          <span>브라우저 내에서 바로 AI 분석 (사진이 외부 서버로 전송되지 않음)</span>
+          <input type="file" id="fileInput" accept="image/*">
+        </div>
+
+        <div class="preset-row" id="presetRow">
+          <button class="preset-btn active" data-preset="large">🚢 대형 침적물 예시</button>
+          <button class="preset-btn" data-preset="medium">🚤 중형 잔해 예시</button>
+          <button class="preset-btn" data-preset="small">🤿 소형·생태 밀집 예시</button>
+          <button class="preset-btn" data-preset="clean">✅ 빈 바다 예시</button>
+        </div>
+
+        <div class="preview-wrap">
+          <canvas id="previewCanvas" width="480" height="360" aria-label="입력 사진 및 AI 탐지 결과"></canvas>
+          <div class="preview-bar">
+            <label><input type="checkbox" id="toggleOverlay" checked> AI 탐지 영역 표시</label>
+            <div class="mini-legend">
+              <span><i class="dot" style="background:#ef4444"></i>쓰레기·잔해</span>
+              <span><i class="dot" style="background:#eab308"></i>보호 생태계</span>
+              <span><i class="dot" style="background:#38bdf8"></i>다이버</span>
+            </div>
+          </div>
+        </div>
+
+        <details class="settings">
+          <summary>⚙️ 추정 가정 미세조정 (촬영 면적 · 유효 밀도)</summary>
+          <div class="setting-item">
+            <label for="frameArea"><span>1프레임 촬영 면적</span><strong id="frameAreaOut">6.0 m²</strong></label>
+            <input id="frameArea" type="range" min="2" max="15" step="0.5" value="6">
+          </div>
+          <div class="setting-item">
+            <label for="density"><span>침적물 평균 유효 밀도</span><strong id="densityOut">450 kg/m³</strong></label>
+            <input id="density" type="range" min="150" max="900" step="25" value="450">
+          </div>
+        </details>
+      </section>
+
+      <!-- Right: Weight, Volume, Basis & Dispatch Recommendation -->
+      <section class="card">
+        <div class="card-title">
+          <h2>2. AI 분석 · 출동 배차 결과</h2>
+          <span class="tag" id="inferTag">SUIM 기반</span>
+        </div>
+
+        <div class="dispatch-hero" id="dispatchHero"></div>
+
+        <div class="metrics-2">
+          <div class="metric-card">
+            <div class="m-label">예측 무게 (Weight)</div>
+            <div class="m-val" id="weightVal">—</div>
+            <div class="m-range" id="weightRange">—</div>
+          </div>
+          <div class="metric-card">
+            <div class="m-label">예측 부피 (Volume)</div>
+            <div class="m-val" id="volVal">—</div>
+            <div class="m-range" id="volRange">—</div>
+          </div>
+        </div>
+
+        <div class="basis-box">
+          <h4>판정 근거 요약</h4>
+          <ol class="basis-list" id="basisList"></ol>
+          <div class="ratio-strip">
+            <div class="ratio-pill">
+              <span>탐지된 쓰레기·잔해 비중</span>
+              <strong id="debrisRatio">—</strong>
+            </div>
+            <div class="ratio-pill">
+              <span>주변 보호 생태계 (산호·수초·어류)</span>
+              <strong id="ecoRatio">—</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      SUIM(1,598장) · PyTorch 학교 GPU 학습 경량 CNN 탑재 · 단일 2D 사진의 무게/부피는 촬영 면적·밀도 가정 기반 추정치(±40%)이며 실제 출동 시 현장 센서를 병행해야 합니다.
+    </footer>
   </div>
 
-  <section class="kpi-strip" id="kpiStrip"></section>
-
-  <main class="layout">
-    <aside class="card controls">
-      <h2>배차 · 통신 제어판</h2>
-      <p class="sub">가정값을 조정하면 12개 탐사 지점의 추정 무게·출동 등급과 수거 순회 항로가 즉시 다시 계산됩니다.</p>
-
-      <h3>출동 등급 필터</h3>
-      <div class="filter-grid" id="filterGrid">
-        <button class="filter-btn full active" data-level="all">전체 수거 대상 보기 (L1~L3)</button>
-        <button class="filter-btn" data-level="3">🚢 대형 크레인선</button>
-        <button class="filter-btn" data-level="2">🚤 중형 수거선</button>
-        <button class="filter-btn" data-level="1">🤿 다이버팀</button>
-        <button class="filter-btn" data-level="0">✅ 전송 생략(L0)</button>
-      </div>
-
-      <h3>부피 · 무게 추정 가정</h3>
-      <label for="frameArea">드론 1프레임 촬영 면적 (m²)</label>
-      <div class="range-row">
-        <input id="frameArea" type="range" min="3" max="12" step="0.5" value="6">
-        <output id="frameAreaOut">6.0 m²</output>
-      </div>
-
-      <label for="density">침적물 평균 유효 밀도 (kg/m³)</label>
-      <div class="range-row">
-        <input id="density" type="range" min="200" max="900" step="25" value="450">
-        <output id="densityOut">450 kg/m³</output>
-      </div>
-
-      <label for="ecoLimit">생태계 정밀수작업 보호 기준 (%)</label>
-      <div class="range-row">
-        <input id="ecoLimit" type="range" min="15" max="60" step="5" value="30">
-        <output id="ecoLimitOut">30%</output>
-      </div>
-
-      <h3>수거선 출발 거점 &amp; 통신 조건</h3>
-      <label for="portSelect">출발 항구 (수거선 기지)</label>
-      <select id="portSelect">
-        <option value="namhang">부산 남항 거점 (35.06°N, 129.02°E)</option>
-        <option value="newport">부산 신항 거점 (35.07°N, 128.82°E)</option>
-        <option value="gijang">기장 대변항 거점 (35.22°N, 129.23°E)</option>
-      </select>
-
-      <label for="dateSelect">부산 해역 기상·수온 스냅샷 (ERA5)</label>
-      <select id="dateSelect"></select>
-
-      <label for="sinrThresh">통신 유지 기준 SINR (dB)</label>
-      <div class="range-row">
-        <input id="sinrThresh" type="range" min="-5" max="15" step="1" value="5">
-        <output id="sinrThreshOut">5 dB</output>
-      </div>
-
-      <label for="commWeight">통신 우선 우회 가중치</label>
-      <div class="range-row">
-        <input id="commWeight" type="range" min="0" max="8" step="0.5" value="4">
-        <output id="commWeightOut">4.0</output>
-      </div>
-
-      <button id="resetBtn" class="btn-outline" type="button">기본 조건 초기화</button>
-
-      <details>
-        <summary>추정 공식 &amp; 상용화 확장 구조</summary>
-        <p>
-          • 추정 면적 = <code>(WR% + RO%) × 프레임면적</code><br>
-          • 추정 부피 = <code>WR면적 × 0.45m + RO면적 × 0.25m</code><br>
-          • 추정 무게 = <code>추정 부피 × 유효밀도</code> (±40% 오차 범위 표시)<br>
-          • 상용화 시 스테레오 카메라·수심 소나(Sonar) 및 폐어구/플라스틱 전용 데이터셋(TrashCan 등) 파인튜닝으로 정밀도 고도화 가능.
-        </p>
-      </details>
-    </aside>
-
-    <section class="work">
-      <div class="card">
-        <div class="section-head">
-          <div>
-            <h2>부산 해역 수거 배차 지도 &amp; 통신 최적 순회 경로</h2>
-            <p class="sub" id="mapSubtitle">지점을 클릭하면 하단에 AI 마스크·추정 부피/무게·출동 장비가 표시됩니다.</p>
-          </div>
-          <span class="pill" id="routeBadge">경로 계산 중...</span>
-        </div>
-        <div class="map-wrap">
-          <canvas id="mapCanvas" width="880" height="520" aria-label="부산 해역 수거 배차 및 통신 경로 지도"></canvas>
-        </div>
-        <div class="legend">
-          <span><i class="dot" style="background:#ef4444"></i>L3 대형 크레인선</span>
-          <span><i class="dot" style="background:#f59e0b"></i>L2 중형 수거선/ROV</span>
-          <span><i class="dot" style="background:#3b82f6"></i>L1 다이버/소형 보트</span>
-          <span><i class="dot" style="background:#22c55e"></i>L0 전송 생략(빈 바다)</span>
-          <span><i class="dot" style="background:#ffffff;border:2px solid #0b1420"></i>가상 중계소</span>
-          <span><i class="line-swatch dashed"></i>거리 최단 순회</span>
-          <span><i class="line-swatch solid"></i>통신 고려 최적 순회</span>
-        </div>
-        <div class="route-summary" id="routeSummary"></div>
-      </div>
-
-      <div class="card">
-        <div class="section-head">
-          <div>
-            <h2 id="detailTitle">선택 지점 상세 분석</h2>
-            <p class="sub" id="detailSub">지도 또는 아래 표에서 탐사 지점을 선택하세요.</p>
-          </div>
-          <span class="pill green" id="detailAcc">—</span>
-        </div>
-        <div class="detail-grid">
-          <div>
-            <div class="dispatch-banner" id="dispatchBanner"></div>
-            <div class="stat-mini" id="statMini"></div>
-            <div class="class-bars" id="classBars"></div>
-          </div>
-          <div>
-            <div class="mask-pair">
-              <div class="mask-box">
-                <div class="m-title">SUIM 정답 마스크 (Ground Truth)</div>
-                <canvas id="gtCanvas" width="240" height="180"></canvas>
-              </div>
-              <div class="mask-box">
-                <div class="m-title">MiniUNet AI 예측 (RTX 6000 Ada)</div>
-                <canvas id="predCanvas" width="240" height="180"></canvas>
-              </div>
-            </div>
-            <div class="legend" id="maskLegend" style="margin-top:8px;"></div>
-            <p class="sub" style="margin-top:8px;">
-              ※ 개인정보·원본 사진 공개 제한 규칙 준수를 위해 원본 JPG 대신 24×18 세그멘테이션 클래스 그리드로 시각화합니다.
-            </p>
-          </div>
-        </div>
-      </div>
-
-      <div class="card">
-        <div class="section-head">
-          <div>
-            <h2>학교 GPU (RTX 6000 Ada) vs 내 PC (RTX 5060) vs CPU 실측 성능</h2>
-            <p class="sub">왜 통신 음영구간에서는 드론에 모았다가 통신 복구 시 서버 GPU로 <strong>배치(묶음) 처리</strong>해야 하는지 실측 근거로 보여줍니다.</p>
-          </div>
-        </div>
-        <div class="charts-grid">
-          <div class="chart-box">
-            <h4>배치 크기별 처리 시간 비교 (ms · 낮을수록 빠름)</h4>
-            <canvas id="benchCanvas" width="440" height="240"></canvas>
-          </div>
-          <div class="chart-box">
-            <h4>MiniUNet 12-Epoch 학습 곡선 (SUIM 1,488장 → 27.9초)</h4>
-            <canvas id="trainCanvas" width="440" height="240"></canvas>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>배치 크기 (장)</th>
-                <th>서버 CPU (ms)</th>
-                <th>학교 RTX 6000 Ada 순수 (ms)</th>
-                <th>학교 RTX 6000 Ada 왕복 (ms)</th>
-                <th>내 PC RTX 5060 왕복 (ms · day03)</th>
-                <th>GPU 메모리 (MiB)</th>
-              </tr>
-            </thead>
-            <tbody id="benchTable"></tbody>
-          </table>
-        </div>
-        <p class="sub" style="margin-top:10px;">
-          <strong>정직한 모델 진단:</strong> 27.9초 경량 학습(<code>MiniUNet</code> 12에폭)만으로 빈 바다 필터링(L0)은 94~95% 정확도로 걸러내며 추론 속도 <strong>1,871 img/s (CPU 대비 15.1배)</strong>를 달성했습니다.
-          다만 대형 침적물(<code>WR</code>)은 데이터 불균형으로 과소예측 경향이 있어, 실제 서비스 적용 시 사전학습 백본(DeepLabV3/SegFormer)과 클래스 가중치 적용이 필요합니다.
-        </p>
-      </div>
-
-      <div class="card">
-        <div class="section-head">
-          <div>
-            <h2>부산 해역 12개 사전 탐사 지점 배차표</h2>
-            <p class="sub">행을 클릭하면 해당 지점의 AI 마스크와 추천 출동 사유를 위에서 바로 확인할 수 있습니다.</p>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>탐사 지점</th>
-                <th>SUIM 샘플</th>
-                <th>인공잔해 (%)</th>
-                <th>생태계 (%)</th>
-                <th>추정 부피 (m³)</th>
-                <th>추정 무게 (kg)</th>
-                <th>추천 출동 장비</th>
-              </tr>
-            </thead>
-            <tbody id="siteTable"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer>
-    OceanClean Dispatch AI · SUIM(1,598 pairs) + PyTorch 2.11.0+cu128 (NVIDIA RTX 6000 Ada) + 부산 해양 NOAA OISST/ERA5 통신 시뮬레이션 · 교육/PoC 용도 (실제 항해·수거 사용 금지)
-  </footer>
-
-  <script src="../busan-maritime-route/ocean_data.js"></script>
+  <script src="./model_weights.js"></script>
   <script src="./dispatch_data.js"></script>
   <script src="./app.js"></script>
 </body>
