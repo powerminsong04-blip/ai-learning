@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Echo Abyss — 심해 음파 탐지기</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>🦇 Echo Abyss — 심해 음파 탐지기</h1>
+        <p>완전 암흑 심해에서 <strong>소나 음파(Space)</strong>로 길을 밝히고, <strong>소리를 듣고 쫓아오는 심해 괴물</strong>을 피해 탈출하세요!</p>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button id="muteBtn" class="btn-ghost" type="button">🔊 소리 ON</button>
+        <button id="restartBtn" class="btn-ghost" type="button">🔄 다시 시작</button>
+      </div>
+    </header>
+
+    <section class="hud-bar">
+      <div class="hud-box"><span>심해 구역</span><strong id="stageVal">1 / 3 (800m)</strong></div>
+      <div class="hud-box"><span>데이터 코어</span><strong id="coreVal">0 / 3 💎</strong></div>
+      <div class="hud-box"><span>잔여 산소</span><strong id="o2Val">100%</strong></div>
+      <div class="hud-box"><span>음파 사용</span><strong id="pingVal">0회</strong></div>
+      <div class="hud-box"><span>괴물 경계</span><strong id="threatVal">🟢 조용함</strong></div>
+    </section>
+
+    <div class="stage-wrap" id="stageWrap">
+      <canvas id="gameCanvas" width="880" height="560" aria-label="Echo Abyss 심해 음파 탐지 게임"></canvas>
+
+      <div class="overlay" id="overlay">
+        <div class="modal" id="modalContent">
+          <h2>🦇 Echo Abyss</h2>
+          <p>
+            앞이 전혀 보이지 않는 칠흑 심해입니다.<br>
+            <strong>Space (또는 화면 클릭)</strong>으로 소나 음파를 쏘면 <strong>1.8초</strong> 동안만<br>
+            암초·데이터 코어(💎)·탈출구(🌀)·괴물의 실루엣이 드러납니다.
+          </p>
+          <div class="tips-grid">
+            <div class="tip">
+              <strong>📡 소나 핑</strong>
+              음파를 쏜 위치로 <strong>심해 괴물</strong>이 몰려옵니다. 쏜 직후 바로 이동하세요!
+            </div>
+            <div class="tip">
+              <strong>💎 코어 3개</strong>
+              코어를 모두 회수하면 <strong>탈출 게이트(🌀)</strong>가 열리고 산소가 보충됩니다.
+            </div>
+            <div class="tip">
+              <strong>⚡ 긴급 부스트</strong>
+              <code>Shift</code>로 빠르게 도망칠 수 있지만, 엔진 소음에 주의하세요!
+            </div>
+          </div>
+          <button id="startBtn" class="btn-primary" type="button">🌊 심해 잠수 시작</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-bar">
+      <div class="keys">
+        <span>이동: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></span>
+        <span>소나 발사: <kbd>Space</kbd> / 클릭</span>
+        <span>긴급 부스트: <kbd>Shift</kbd></span>
+      </div>
+      <div id="bestText">최고 점수: 0점</div>
+    </div>
+  </div>
+
+  <script src="./game.js"></script>
+</body>
+</html>
