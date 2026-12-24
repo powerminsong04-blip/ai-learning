@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>CoastGuard Rescue — 해안 라이프가드 구조작전</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>🛟 해안 라이프가드 구조작전 (CoastGuard Rescue)</h1>
+        <p>해변에서 상황에 맞는 구조 도구를 찾아 바다 속 조난자를 구하고 <strong>감시탑 안전 구역</strong>으로 데려오세요!</p>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button id="muteBtn" class="btn-ghost" type="button">🔊 소리 ON</button>
+        <button id="restartBtn" class="btn-ghost" type="button">🔄 다시 시작</button>
+      </div>
+    </header>
+
+    <section class="hud-bar">
+      <div class="hud-box"><span>구조 성공</span><strong id="rescuedVal">0명</strong></div>
+      <div class="hud-box"><span>점수</span><strong id="scoreVal">0</strong></div>
+      <div class="hud-box"><span>현재 도구</span><strong id="toolVal">없음 (맨몸)</strong></div>
+      <div class="hud-box"><span>남은 시간</span><strong id="timeVal">90초</strong></div>
+      <div class="hud-box"><span>남은 기회</span><strong id="livesVal">❤️❤️❤️</strong></div>
+    </section>
+
+    <div class="stage-wrap">
+      <canvas id="gameCanvas" width="880" height="560" aria-label="해안 라이프가드 구조 게임 화면"></canvas>
+
+      <div class="overlay" id="overlay">
+        <div class="modal" id="modalContent">
+          <h2>🏖️ 해안 라이프가드 구조작전</h2>
+          <p>
+            바다 곳곳에서 조난자가 발생합니다!<br>
+            먼저 <strong>해변 백사장에서 필요한 구조 도구</strong>를 챙긴 뒤,<br>
+            조난자를 구해 위쪽 <strong>감시탑(SAFE ZONE)</strong>으로 복귀하세요.
+          </p>
+          <div class="guide-grid">
+            <div class="guide-item">
+              <strong>🛟 구명튜브</strong>
+              일반 익수자 구조용. 가볍고 수영 속도가 안정적!
+            </div>
+            <div class="guide-item">
+              <strong>🪝 구조 로프</strong>
+              암초(바위)에 고립된 조난자를 안전하게 원거리 구조!
+            </div>
+            <div class="guide-item">
+              <strong>🚤 제트스키</strong>
+              먼 바다·이안류(물살)를 고속으로 돌파해 구조!
+            </div>
+          </div>
+          <button id="startBtn" class="btn-primary" type="button">🚀 구조 출동 시작!</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="bottom-bar">
+      <div class="keys">
+        <span>이동: <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 또는 <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd></span>
+        <span>도구 줍기/교체: <kbd>Space</kbd> (또는 도구 가까이 이동)</span>
+      </div>
+      <div id="bestText">최고 기록: 0점</div>
+    </div>
+  </div>
+
+  <script src="./game.js"></script>
+</body>
+</html>
