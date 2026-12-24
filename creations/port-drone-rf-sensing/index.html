@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PortShield RF — 항만·해수욕장 불법 드론 스펙트럼 센싱 AI</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">MARITIME SPECTRUM SENSING · PORT &amp; BEACH SECURITY</div>
+        <h1>항만·해수욕장 불법 드론 RF 스펙트럼 센싱 AI</h1>
+        <p>해무·야간에도 카메라 없이 <strong>2.4 GHz 해상 전파 스펙트로그램</strong>에서 드론 특유의 <strong>주파수 도약(FHSS)</strong> 패턴을 AI로 실시간 탐지합니다.</p>
+      </div>
+      <span class="badge-top">📡 RTX 6000 Ada 학습 · 12,000 RF 샘플</span>
+    </header>
+
+    <main class="grid">
+      <!-- Left: Live 2.4 GHz Spectrogram & Controls -->
+      <section class="card">
+        <div class="card-head">
+          <h2>1. 2.4 GHz 해상 RF 스펙트로그램 모니터</h2>
+          <span class="chip" id="bandChip">2.400 ~ 2.480 GHz</span>
+        </div>
+
+        <div class="scenario-grid" id="scenarioGrid">
+          <button class="sc-btn active" data-sc="drone">🚨 불법 드론 침입 (FHSS)</button>
+          <button class="sc-btn" data-sc="drone_wifi">🚨 드론 + 선박 Wi-Fi 혼재</button>
+          <button class="sc-btn" data-sc="wifi">📶 정상 선박 Wi-Fi (오탐 테스트)</button>
+          <button class="sc-btn" data-sc="noise">🟢 개방 해상 배경 잡음</button>
+        </div>
+
+        <div class="spec-frame" id="specFrame">
+          <canvas id="specCanvas" width="480" height="330" aria-label="2.4GHz 해상 RF 스펙트로그램"></canvas>
+        </div>
+
+        <div class="ctrl-box">
+          <div class="slider-head">
+            <label for="snrSlider">신호 대 잡음비 (SNR · 낮을수록 해무/원거리 잡음 심함)</label>
+            <strong id="snrOut">0 dB</strong>
+          </div>
+          <input id="snrSlider" type="range" min="-15" max="6" step="1" value="0">
+
+          <div class="ctrl-actions">
+            <label><input type="checkbox" id="fogToggle" checked> 해무·파고 페이딩 적용</label>
+            <div class="btn-group">
+              <button class="btn-sm" id="scanOnceBtn" type="button">🔄 새 프레임 스캔</button>
+              <button class="btn-sm" id="playBtn" type="button">▶ 실시간 연속 스캔</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: AI Alert & Energy Detection Comparison -->
+      <section class="card">
+        <div class="card-head">
+          <h2>2. AI 스펙트럼 센싱 판별 · 경보</h2>
+          <span class="chip" id="inferChip">DroneRFNet CNN</span>
+        </div>
+
+        <div class="alert-hero" id="alertHero"></div>
+
+        <div class="compare-2">
+          <div class="cmp-card">
+            <div class="cl">우리 AI (DroneRFNet CNN)</div>
+            <div class="cv" id="cnnVerdict">—</div>
+            <div class="cs" id="cnnNote">—</div>
+          </div>
+          <div class="cmp-card">
+            <div class="cl">기존 에너지 검출 (ED · Pfa=5%)</div>
+            <div class="cv" id="edVerdict">—</div>
+            <div class="cs" id="edNote">—</div>
+          </div>
+        </div>
+
+        <div class="panel-sub">
+          <h4>실시간 4종 신호 분류 확률</h4>
+          <div class="bars" id="probBars"></div>
+        </div>
+
+        <details class="bench-fold" open>
+          <summary>📊 학교 GPU 실측 근거 (SNR별 탐지율 &amp; Wi-Fi 오탐률 비교)</summary>
+          <div class="bench-stats" id="benchStats"></div>
+          <canvas id="curveCanvas" width="430" height="190" aria-label="SNR별 탐지율 비교 그래프"></canvas>
+        </details>
+      </section>
+    </main>
+
+    <footer>
+      PortShield RF · PyTorch 2D Spectrogram CNN (NVIDIA RTX 6000 Ada 학습 9.15초) · 시뮬레이션 기반 RF 스펙트럼 센싱 프로토타입 (실제 항만 배치 시 SDR 수신기 및 실측 RF 데이터 파인튜닝 필요)
+    </footer>
+  </div>
+
+  <script src="./rf_model.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
