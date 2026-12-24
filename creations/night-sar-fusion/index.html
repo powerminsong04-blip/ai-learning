@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>NightWatch SAR — 야간·악천후 RGB·열화상 익수자 탐지 & 추적 복원 AI</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <div class="eyebrow">COAST GUARD THERMAL DRONE · SENSOR FUSION &amp; TRACKING</div>
+        <h1>야간·악천후 익수자 탐지 (RGB·열화상 융합 &amp; 파도 가림 추적 복원)</h1>
+        <p>기상 조건에 따라 <strong>광학(RGB) · 열화상(IR) 융합 가중치를 자동 전환</strong>하고, 파도에 가려진 순간에도 <strong>모션 예측으로 조난자 추적을 복원</strong>합니다.</p>
+      </div>
+      <span class="badge-top">🚁 해경 열화상 드론 SAR · RTX 6000 Ada 실측</span>
+    </header>
+
+    <main class="grid">
+      <!-- Left: Dual RGB + Thermal IR Drone Feeds -->
+      <section class="card">
+        <div class="card-head">
+          <h2>1. 수색 드론 듀얼 센서 실시간 화면</h2>
+          <span class="chip" id="weatherChip">야간 암흑</span>
+        </div>
+
+        <div class="weather-row" id="weatherRow">
+          <button class="w-btn" data-w="day">☀️ 주간 맑음</button>
+          <button class="w-btn" data-w="fog">🌫️ 짙은 해무</button>
+          <button class="w-btn active" data-w="night">🌙 야간 암흑</button>
+          <button class="w-btn" data-w="storm">⛈️ 야간+고파고</button>
+        </div>
+
+        <div class="dual-cam">
+          <div class="cam-box">
+            <div class="cam-label">
+              <span>📷 광학 RGB 카메라</span>
+              <span id="rgbStatusTag">—</span>
+            </div>
+            <canvas id="rgbCanvas" width="320" height="260" aria-label="광학 RGB 드론 카메라"></canvas>
+          </div>
+          <div class="cam-box">
+            <div class="cam-label">
+              <span>🔥 열화상 IR 카메라 (FLIR)</span>
+              <span id="irStatusTag">—</span>
+            </div>
+            <canvas id="irCanvas" width="320" height="260" aria-label="열화상 IR 드론 카메라"></canvas>
+          </div>
+        </div>
+
+        <div class="action-bar">
+          <button class="btn-wave" id="waveBtn" type="button">🌊 파도 덮침 발생 (추적 복원 시연)</button>
+          <button class="btn-sm" id="playBtn" type="button">⏸ 일시정지</button>
+        </div>
+      </section>
+
+      <!-- Right: Adaptive Model Mode, Sensor Confidence & Tracking Recovery -->
+      <section class="card">
+        <div class="card-head">
+          <h2>2. 모델 전환 · 센서별 신뢰도 · 추적 상태</h2>
+          <span class="chip" id="trackChip">🎯 LOCKED</span>
+        </div>
+
+        <div class="mode-hero" id="modeHero"></div>
+
+        <div class="panel-sub">
+          <h4>실시간 센서별 탐지 신뢰도</h4>
+          <div class="bars" id="confBars"></div>
+        </div>
+
+        <div class="panel-sub">
+          <h4>파도 가림 추적 복원 상태 (Kalman Predictor)</h4>
+          <div class="track-grid" id="trackGrid"></div>
+        </div>
+
+        <details class="bench-fold" open>
+          <summary>📊 학교 GPU 실측: 기상별 RGB vs 열화상 vs 융합 정확도</summary>
+          <table>
+            <thead>
+              <tr><th>기상 조건</th><th>RGB 단독</th><th>IR 단독</th><th>RGB+IR 융합</th><th>IR 가중치</th></tr>
+            </thead>
+            <tbody id="benchBody"></tbody>
+          </table>
+        </details>
+      </section>
+    </main>
+
+    <footer>
+      NightWatch SAR · PyTorch Weather-Gated RGB+IR Fusion CNN (NVIDIA RTX 6000 Ada 실측) · 해경 2026 열화상 드론 AI 영상분석 개념 실증 프로토타입
+    </footer>
+  </div>
+
+  <script src="./sar_bench.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
